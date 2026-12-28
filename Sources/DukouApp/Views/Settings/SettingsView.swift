@@ -166,8 +166,10 @@ struct SettingsView: View {
                 isBusy: wechat.isBusy, canRun: wechat.canRun, savesToFolder: wechat.draft.destinationFolder != nil,
                 status: wechat.status, error: wechat.error, elapsedSeconds: wechat.elapsedSeconds,
                 identifierPrefix: "wechat", onStart: { wechat.start() }, onCancel: { wechat.cancel() },
-                resumeFrom: wechat.resumableFrom, onResume: { wechat.resume() }
+                resumeFrom: wechat.resumableFrom, range: wechat.draft.range,
+                onResume: { wechat.start(from: $0) }
             )
+            .id(wechat.draft.chat + "|" + String(wechat.interrupted?.at.timeIntervalSince1970 ?? 0))
         case .moments:
             QuickForwardFooter(
                 isBusy: moments.isBusy, canRun: moments.canRun, savesToFolder: moments.draft.destinationFolder != nil,
@@ -204,7 +206,7 @@ private struct SettingsNavItem: View {
     let tab: SettingsTab
     let isSelected: Bool
     let action: () -> Void
-    @State private var hovering = false
+    @LocalState private var hovering = false
     @FocusState private var focused: Bool
 
     var body: some View {

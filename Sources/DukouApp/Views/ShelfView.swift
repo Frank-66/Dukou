@@ -36,10 +36,10 @@ struct ShelfView: View {
     /// Opens 设置 → 入口, which is the only place the destination list is built.
     let onAddTarget: () -> Void
 
-    @State private var hoveredID: UUID?
-    @State private var isHoveringStack = false
+    @LocalState private var hoveredID: UUID?
+    @LocalState private var isHoveringStack = false
     /// The stack has been lifted off the shelf and is following the pointer.
-    @State private var isLifted = false
+    @LocalState private var isLifted = false
 
     var body: some View {
         // A `ZStack`, so that for the length of the change both states are on

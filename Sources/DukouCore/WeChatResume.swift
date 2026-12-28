@@ -83,3 +83,14 @@ public struct WeChatResumeSearch: Sendable {
         return nil
     }
 }
+
+extension WeChatResumeSearch {
+    public static func boundaryOffset(ordinal: Int, arrivals: Int, skipped: Int, windowSize: Int) -> Int? {
+        guard (0...maximumArrivals).contains(arrivals), skipped > 0,
+              skipped <= Int.max - arrivals, windowSize > 0 else { return nil }
+        let boundary = arrivals + skipped - 1
+        guard ordinal >= boundary else { return nil }
+        let distance = ordinal - boundary
+        return distance == max(0, windowSize - skipped) ? distance : nil
+    }
+}

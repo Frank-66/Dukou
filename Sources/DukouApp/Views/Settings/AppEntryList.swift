@@ -77,7 +77,7 @@ struct AppEntryRow: View {
     /// A title line and a detail line, as `SettingRow` draws them.
     static let height: CGFloat = 38
 
-    @State private var hovering = false
+    @LocalState private var hovering = false
 
     var body: some View {
         let installed = InstalledApp.lookup(target.bundleIdentifier)
@@ -185,9 +185,9 @@ struct AppEntryRow: View {
 /// Running apps are directly visible, with a pinned Finder action below them.
 private struct AddForwardTargetButton: View {
     @ObservedObject var targets: ForwardTargets
-    @State private var applications: [RunningApp] = []
-    @State private var expanded = false
-    @State private var pendingFinder = false
+    @LocalState private var applications: [RunningApp] = []
+    @LocalState private var expanded = false
+    @LocalState private var pendingFinder = false
     @FocusState private var focused: Bool
     private static let finderAction = "choose-from-finder"
 

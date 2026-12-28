@@ -23,7 +23,7 @@ struct QuickForwardDestinationPicker: View {
     let onRefresh: () -> Void
     let identifierPrefix: String
 
-    @State private var hoveringFolder = false
+    @LocalState private var hoveringFolder = false
     @FocusState private var folderFocused: Bool
     @Environment(\.isEnabled) private var isEnabled
 

@@ -275,7 +275,7 @@ private struct GuideCard: View {
                         .resizable()
                         .frame(width: 24, height: 24)
                         .accessibilityHidden(true)
-                    Text(verbatim: "Dukou")
+                    Text(verbatim: "渡口本地版")
                         .font(.system(size: 13))
                     Spacer(minLength: 0)
                 }

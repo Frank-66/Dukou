@@ -63,16 +63,14 @@ final class WeChatQuickForward: ObservableObject {
         !isBusy && !isReadingChat && !otherAutomationIsBusy() && !WeChatForwardPreset.normalizedChat(draft.chat).isEmpty && draft.range.isAvailableForAutomation &&
         (draft.destinationFolder.map(\.isFileURL) ?? applications.contains { $0.id == draft.targetBundleIdentifier })
     }
-    /// The message a continued run starts from: shown while the chat in the
-    /// form is the one a run stopped partway through and the range reaches
-    /// past what that run exported.
+    /// Keep the cursor editable even if the end was moved below it.
     var resumableFrom: Int? {
         guard let interrupted, interrupted.chat == WeChatForwardPreset.normalizedChat(draft.chat),
-              draft.range.isAvailableForAutomation, draft.range.value > interrupted.exported else { return nil }
+              interrupted.exported > 0, interrupted.exported < Int.max else { return nil }
         return interrupted.exported + 1
     }
     func refreshApplications() {
-        applications = RunningApp.current(excluding: [Bundle.main.bundleIdentifier ?? "dev.dukou.Dukou", WeChatAccessibility.bundleIdentifier, "com.apple.finder"])
+        applications = RunningApp.current(excluding: [Bundle.main.bundleIdentifier ?? "dev.dukou.DukouLocal", WeChatAccessibility.bundleIdentifier, "com.apple.finder"])
     }
     func chooseTarget(_ id: String) {
         guard !isBusy, let app = applications.first(where: { $0.id == id }) else { return }
@@ -190,19 +188,16 @@ final class WeChatQuickForward: ObservableObject {
         status = L10n.text("正在停止…")
     }
 
-    /// Exports what an interrupted run did not get to, and sends it on with
-    /// what that run did export.
-    func resume() {
-        guard resumableFrom != nil else { return }
-        start(resuming: true)
-    }
-
-    func start(_ saved: WeChatForwardPreset? = nil, resuming: Bool = false) {
+    func start(_ saved: WeChatForwardPreset? = nil, from position: Int = 1) {
         guard !isBusy, !isReadingChat, !otherAutomationIsBusy() else { return }
         if let saved { draft = saved }
-        guard draft.range.unit == .messages else {
+        guard draft.range.unit == .messages || draft.range.unit == .oldest else {
             status = nil
             error = WeChatAutomationError.timeRangeUnavailable.localizedDescription
+            return
+        }
+        guard draft.range.position(String(position)) != nil else {
+            error = "起点超出范围，请修改起点或扩大范围。"
             return
         }
         refreshApplications()
@@ -241,7 +236,7 @@ final class WeChatQuickForward: ObservableObject {
         let requestedAt = Date()
         runner.enqueueExclusive { [weak self] in
             guard let self else { return }
-            await self.run(preset, targetPID: targetPID, requestedAt: requestedAt, token: token, resuming: resuming)
+            await self.run(preset, targetPID: targetPID, requestedAt: requestedAt, token: token, position: position)
         }
     }
 
@@ -260,7 +255,7 @@ final class WeChatQuickForward: ObservableObject {
         }
     }
 
-    private func run(_ preset: WeChatForwardPreset, targetPID: pid_t?, requestedAt: Date, token: WeChatCancellation, resuming: Bool) async {
+    private func run(_ preset: WeChatForwardPreset, targetPID: pid_t?, requestedAt: Date, token: WeChatCancellation, position: Int) async {
         let started = ProcessInfo.processInfo.systemUptime
         var deferredIntake = false
         exportedSoFar = nil
@@ -281,20 +276,18 @@ final class WeChatQuickForward: ObservableObject {
                     throw AutoPaste.Failure.didNotBecomeActive(name: preset.targetName)
                 }
             }
-            var earlier: WeChatForwardInterruption?
-            if resuming {
-                guard var record = stored.interrupted, record.chat == preset.chat, preset.range.value > record.exported else {
-                    throw WeChatAutomationError.resumeLost
+            let earlier = preset.range.resumeRecord(chat: preset.chat, at: position, saved: stored.interrupted)
+            if position > 1 {
+                guard let record = earlier else { throw WeChatAutomationError.resumeLost }
+                // Only an exact continuation may take previously received ZIPs.
+                // Do not silently omit an unavailable or expired batch.
+                if let saved = stored.interrupted, saved.chat == preset.chat, saved.exported == position - 1 {
+                    let reader = InboxReader(inbox: inbox)
+                    guard !record.batches.isEmpty, !record.newest.isEmpty,
+                          record.counts.count == record.batches.count,
+                          record.batches.allSatisfy({ reader.batch(at: inbox.ready.appendingPathComponent($0))?.items.count == 1 })
+                    else { throw WeChatAutomationError.resumeLost }
                 }
-                // Cleared from 记录 or aged out, those files cannot go along
-                // with the rest any more; where they ended still says where to
-                // carry on from.
-                let reader = InboxReader(inbox: inbox)
-                if !record.batches.allSatisfy({ reader.batch(at: inbox.ready.appendingPathComponent($0))?.items.count == 1 }) {
-                    record.batches = []
-                    record.counts = []
-                }
-                earlier = record
             }
             let extensionURL = Bundle.main.bundleURL.appendingPathComponent("Contents/PlugIns/DukouShare.appex")
             model.deferIntake()
@@ -321,10 +314,7 @@ final class WeChatQuickForward: ObservableObject {
                     })
                 }
             }
-            // Every message is in hand from here: whatever goes wrong next,
-            // there is nothing left to carry on.
-            exportedSoFar = nil
-            if stored.interrupted?.chat == preset.chat { forgetInterruption() }
+            // Retain the checkpoint until the destination has accepted the output.
             try token.check()
             let reader = InboxReader(inbox: inbox)
             guard capture.messageCount > 0 else {
@@ -398,6 +388,8 @@ final class WeChatQuickForward: ObservableObject {
                     try reader.recordChatName(preset.chat, for: batch.id)
                 } catch { savedOutcome = false }
             }
+            exportedSoFar = nil
+            if stored.interrupted?.chat == preset.chat { forgetInterruption() }
             stored.recordSuccess(preset)
             recent = stored.recent
             draft = stored.draft
@@ -410,6 +402,9 @@ final class WeChatQuickForward: ObservableObject {
                     ? L10n.format("已保存 Markdown 笔记到 %@ · 约 %d 条消息", folderName, capture.messageCount)
                     : L10n.format("已保存 %d 个 ZIP 到 %@ · 约 %d 条消息", urls.count, folderName, capture.messageCount)
                 if !savedOutcome { error = L10n.text("文件已保存，但部分记录状态未能保存。") }
+                if preset.range.unit == .oldest, let summary = status {
+                    status = "已到本机最早可读消息 · " + summary
+                }
                 if let folder = preset.destinationFolder { NSWorkspace.shared.open(folder) }
             } else {
                 status = L10n.format("已向 %@ 粘贴 %d 个 ZIP · 约 %d 条消息", preset.targetName, urls.count, capture.messageCount)
@@ -419,7 +414,7 @@ final class WeChatQuickForward: ObservableObject {
             rememberInterruption()
             status = L10n.text("已取消，已收到的文件保留在暂存架。")
         } catch {
-            if case WeChatAutomationError.resumeLost = error { forgetInterruption() } else { rememberInterruption() }
+            rememberInterruption()
             status = nil
             self.error = error.localizedDescription
             // 设置 is behind WeChat by now and usually closed altogether, so the

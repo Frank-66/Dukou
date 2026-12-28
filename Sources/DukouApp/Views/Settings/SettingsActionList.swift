@@ -27,8 +27,8 @@ struct SettingsActionList: View {
     let identifier: String
     let dismiss: () -> Void
 
-    @State private var highlighted: String?
-    @State private var pointerLocation = NSEvent.mouseLocation
+    @LocalState private var highlighted: String?
+    @LocalState private var pointerLocation = NSEvent.mouseLocation
     @FocusState private var focused: Bool
 
     /// Past this the list owns the screen rather than the row it hangs off; the
@@ -143,7 +143,7 @@ struct SettingsMoreActionsButton: View {
     let identifier: String
     var width: CGFloat = 240
 
-    @State private var expanded = false
+    @LocalState private var expanded = false
     @FocusState private var focused: Bool
     private static let side = SettingsControlMetrics.height
 

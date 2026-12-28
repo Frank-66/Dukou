@@ -28,6 +28,11 @@ public struct Inbox: Sendable, Hashable {
         appGroupIdentifier: String = AppGroup.identifier,
         fileManager: FileManager = .default
     ) throws -> Inbox {
+        // This local build has its own per-user inbox, shared with the sandboxed extension.
+        if appGroupIdentifier == "local.dukou.history.shared" {
+            return Inbox(root: fileManager.homeDirectoryForCurrentUser
+                .appendingPathComponent("Library/Application Support/DukouLocal/Inbox", isDirectory: true))
+        }
         guard let container = fileManager.containerURL(
             forSecurityApplicationGroupIdentifier: appGroupIdentifier
         ) else {
@@ -42,7 +47,7 @@ public struct Inbox: Sendable, Hashable {
     /// Only a generated 「发给 <app>」 entry names one. It is signed on the
     /// user's Mac, ad hoc, so it has no team to be granted the app group with —
     /// measured 2026-10-30: such an extension cannot write into
-    /// `~/Library/Group Containers/H2P566W3PA.dev.dukou.shared` even with a
+    /// `~/Library/Group Containers/local.dukou.history.shared` even with a
     /// sandbox exception for that path, but can write into a directory under
     /// Application Support named by one. The app moves what lands there into
     /// this inbox (`drain(into:)`).

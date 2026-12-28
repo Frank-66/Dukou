@@ -10,7 +10,7 @@ import Foundation
 /// files and records the request; this runs it, in the app, where a failure has
 /// somewhere to be reported.
 ///
-/// Only "暂存到渡口" is allowed to put the shelf on screen. A forward that
+/// Only "本地版暂存" is allowed to put the shelf on screen. A forward that
 /// fails leaves the files on the clipboard and offers the shelf as a button —
 /// throwing a floating window over the app the user was about to paste into is
 /// how the previous build turned one failure into two interruptions.

@@ -57,7 +57,7 @@ public struct BatchState: Codable, Sendable, Hashable {
     /// before the `action` field existed decodes as `.shelf`, and the only
     /// other record of the request — `intent.json` — is consumed the instant
     /// the batch is first processed. Without this, every forward made by an
-    /// older build would read 「暂存到渡口」 in the history forever.
+    /// older build would read 「本地版暂存」 in the history forever.
     public let action: ShareAction?
     /// When the last item left the shelf, if it ever did.
     ///
@@ -102,7 +102,7 @@ public struct BatchState: Codable, Sendable, Hashable {
 
     /// The state a batch gets the first time the app ever sees it.
     ///
-    /// Only "暂存到渡口" puts anything on the shelf: a forward is meant to end
+    /// Only "本地版暂存" puts anything on the shelf: a forward is meant to end
     /// up in another app, and a shelf that fills with every share the user ever
     /// forwarded would be the clutter the shelf exists to avoid. The outcome is
     /// stamped with the batch's own creation time rather than now, so a batch

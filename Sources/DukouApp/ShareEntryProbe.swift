@@ -26,7 +26,7 @@ enum ShareEntryState: Sendable, Equatable {
 /// every call — reads included — exits 1 with an empty stdout and
 /// `match: unauthorized discovery flag (PKDiscoverAll)` on stderr, because pkd
 /// refuses a sandboxed client. Without the entitlement the same calls exit 0,
-/// `-m` prints `+    dev.dukou.Dukou.ShareCodex(0.1.0)`, and an `-e ignore`
+/// `-m` prints `+    dev.dukou.DukouLocal.ShareCodex(0.1.0)`, and an `-e ignore`
 /// flips the next read to `-`. See ADR-0006's 取舍 section.
 @MainActor
 final class ShareEntryProbe: ObservableObject {
@@ -186,7 +186,7 @@ final class ShareEntryProbe: ObservableObject {
     /// the signed build with the new ShareCustom appex installed: a real
     /// `NSSharingServicePicker` over a .zip listed exactly the entries pkd
     /// flagged `+` — Freeform, Simulator, Shortcuts, Dropover, LocalSend,
-    /// 暂存到渡口, 发给 Codex. Every blank-flagged extension on this Mac was
+    /// 本地版暂存, 发给 Codex. Every blank-flagged extension on this Mac was
     /// absent from that sheet, ShareCustom included, alongside WeChat's own and
     /// Telegram's. `pluginkit -e use` on a blank entry is what puts it there.
     ///

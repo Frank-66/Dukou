@@ -17,6 +17,6 @@
 #
 # slot | appex name | bundle id suffix | DKShareAction | default display name
 SHARE_SLOTS=(
-	"Shelf|DukouShare|Share|shelf|暂存到渡口"
-	"Clipboard|DukouShareClipboard|ShareClipboard|clipboard|复制到剪贴板"
+	"Shelf|DukouShare|Share|shelf|本地版暂存"
+	"Clipboard|DukouShareClipboard|ShareClipboard|clipboard|本地版复制到剪贴板"
 )

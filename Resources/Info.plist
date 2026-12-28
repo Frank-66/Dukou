@@ -4,16 +4,18 @@
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>zh-Hans</string>
+	<key>CFBundleDisplayName</key>
+	<string>渡口本地版</string>
 	<key>CFBundleExecutable</key>
 	<string>Dukou</string>
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
-	<string>dev.dukou.Dukou</string>
+	<string>dev.dukou.DukouLocal</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>Dukou</string>
+	<string>渡口本地版</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -22,32 +24,22 @@
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>dev.dukou.Dukou</string>
+			<string>dev.dukou.DukouLocal</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>dukou</string>
+				<string>dukoulocal</string>
 			</array>
 		</dict>
 	</array>
 	<key>CFBundleVersion</key>
-	<string>23</string>
+	<string>24</string>
 	<key>DKAppGroupIdentifier</key>
-	<string>H2P566W3PA.dev.dukou.shared</string>
+	<string>local.dukou.history.shared</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>
 	<string>本地文件中转工具，不解压也不上传分享内容。</string>
-	<key>SUEnableAutomaticChecks</key>
-	<true/>
-	<key>SUFeedURL</key>
-	<string>https://qzz0518.github.io/Dukou/appcast.xml</string>
-	<key>SUPublicEDKey</key>
-	<string>ewhB3/oxtZ9y5jnrq3YiESbieGCF/XfRIMwOb94lYdE=</string>
-	<key>SURequireSignedFeed</key>
-	<true/>
-	<key>SUVerifyUpdateBeforeExtraction</key>
-	<true/>
 </dict>
 </plist>

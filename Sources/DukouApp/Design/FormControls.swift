@@ -93,7 +93,7 @@ struct SettingsActionButtonStyle: ButtonStyle {
         let enabled: Bool
         let pressed: Bool
         @ViewBuilder let label: () -> Label
-        @State private var hovering = false
+        @LocalState private var hovering = false
 
         var body: some View {
             label()
@@ -131,7 +131,7 @@ struct SettingsTextFieldStyle: TextFieldStyle {
     var multiline = false
     @Environment(\.isEnabled) private var isEnabled
     @FocusState private var focused: Bool
-    @State private var hovering = false
+    @LocalState private var hovering = false
 
     func _body(configuration: TextField<Self._Label>) -> some View {
         configuration
@@ -170,7 +170,7 @@ struct SettingsChoice<Value: Hashable>: Identifiable {
 struct SettingsChipToggleStyle: ToggleStyle {
     @Environment(\.isEnabled) private var isEnabled
     @FocusState private var focused: Bool
-    @State private var hovering = false
+    @LocalState private var hovering = false
 
     func makeBody(configuration: Configuration) -> some View {
         Button { configuration.isOn.toggle() } label: {
@@ -218,8 +218,8 @@ struct SettingsSelect<Value: Hashable>: View {
     let identifier: String
     var placeholder = ""
 
-    @State private var expanded = false
-    @State private var width: CGFloat = 220
+    @LocalState private var expanded = false
+    @LocalState private var width: CGFloat = 220
     @FocusState private var focused: Bool
 
     private var selected: SettingsChoice<Value>? { choices.first { $0.id == selection } }
@@ -297,8 +297,8 @@ struct SettingsChoiceList<Value: Hashable>: View {
     var footer: SettingsChoice<Value>? = nil
     let select: (Value) -> Void
     let dismiss: () -> Void
-    @State private var highlighted: Value?
-    @State private var pointerLocation = NSEvent.mouseLocation
+    @LocalState private var highlighted: Value?
+    @LocalState private var pointerLocation = NSEvent.mouseLocation
     @FocusState private var focused: Bool
 
     private var allChoices: [SettingsChoice<Value>] { choices + (footer.map { [$0] } ?? []) }
@@ -474,7 +474,7 @@ private struct SettingsControlButtonStyle: ButtonStyle {
         let pressed: Bool
         let enabled: Bool
         @ViewBuilder let label: () -> Label
-        @State private var hovering = false
+        @LocalState private var hovering = false
 
         var body: some View {
             label()

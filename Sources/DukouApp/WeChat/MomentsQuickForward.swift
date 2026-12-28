@@ -47,7 +47,7 @@ final class MomentsQuickForward: ObservableObject {
         (draft.destinationFolder != nil || applications.contains { $0.id == draft.targetBundleIdentifier })
     }
     func refreshApplications() {
-        applications = RunningApp.current(excluding: [Bundle.main.bundleIdentifier ?? "dev.dukou.Dukou", WeChatAccessibility.bundleIdentifier, "com.apple.finder"])
+        applications = RunningApp.current(excluding: [Bundle.main.bundleIdentifier ?? "dev.dukou.DukouLocal", WeChatAccessibility.bundleIdentifier, "com.apple.finder"])
     }
     func chooseTarget(_ id: String) {
         guard !isBusy, let app = applications.first(where: { $0.id == id }) else { return }

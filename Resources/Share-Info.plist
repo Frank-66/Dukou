@@ -5,11 +5,11 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>zh-Hans</string>
 	<key>CFBundleDisplayName</key>
-	<string>暂存到渡口</string>
+	<string>本地版暂存</string>
 	<key>CFBundleExecutable</key>
 	<string>DukouShare</string>
 	<key>CFBundleIdentifier</key>
-	<string>dev.dukou.Dukou.Share</string>
+	<string>dev.dukou.DukouLocal.Share</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
@@ -21,7 +21,7 @@
 	<key>CFBundleVersion</key>
 	<string>23</string>
 	<key>DKAppGroupIdentifier</key>
-	<string>H2P566W3PA.dev.dukou.shared</string>
+	<string>local.dukou.history.shared</string>
 	<key>DKShareAction</key>
 	<string>shelf</string>
 	<key>LSMinimumSystemVersion</key>

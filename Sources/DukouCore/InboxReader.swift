@@ -155,7 +155,7 @@ public struct InboxReader {
         // A batch written before the manifest carried `action` decodes as
         // `.shelf`, and shelving a forward is wrong twice over: the shelf pops
         // open for a share meant for another app, and the history labels it
-        // 「暂存到渡口」. The request is still on disk at this point — reading
+        // 「本地版暂存」. The request is still on disk at this point — reading
         // it without consuming it is the only thing that can tell them apart.
         let requested = stored == nil ? peekIntent(at: directory) : nil
         let state = stored ?? BatchState.initial(

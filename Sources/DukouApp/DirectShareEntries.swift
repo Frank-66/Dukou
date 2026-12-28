@@ -39,7 +39,7 @@ enum DirectShareEntries {
 
     private static var support: URL {
         FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Application Support/Dukou", isDirectory: true)
+            .appendingPathComponent("Library/Application Support/DukouLocal", isDirectory: true)
     }
 
     private static var root: URL { support.appendingPathComponent("Share Entries", isDirectory: true) }
@@ -48,7 +48,7 @@ enum DirectShareEntries {
     /// exception is written relative to the home folder, so it is spelled
     /// twice: once as a URL for the app, once as the exception's path.
     static var relayInbox: Inbox { Inbox(root: support.appendingPathComponent("Relay", isDirectory: true)) }
-    private static let relayHomeRelativePath = "/Library/Application Support/Dukou/Relay/"
+    private static let relayHomeRelativePath = "/Library/Application Support/DukouLocal/Relay/"
 
     /// Blocking: process work and pkd round trips. Call it off the main thread.
     ///

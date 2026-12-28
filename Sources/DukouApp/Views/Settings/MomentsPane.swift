@@ -5,7 +5,7 @@ struct MomentsPane: View {
     @ObservedObject var forward: MomentsQuickForward
     @ObservedObject var authorization: AccessibilityAuthorization
     @ObservedObject var preferences: Preferences
-    @State private var amount = ""
+    @LocalState private var amount = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xl) {

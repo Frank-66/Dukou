@@ -26,7 +26,7 @@ struct OnboardingFlow: View {
     /// One probe for the whole guide, and the very same list the 入口 pane
     /// draws — §11.2 asks for one implementation of these switches, not two.
     @StateObject private var probe = ShareEntryProbe()
-    @State private var step: Step
+    @LocalState private var step: Step
 
     init(
         preferences: Preferences,
@@ -155,8 +155,8 @@ struct OnboardingFlow: View {
     private var shelfStep: some View {
         VStack(alignment: .leading, spacing: 0) {
             StepTitle(
-                title: L10n.text("暂存到渡口，再拖到任何地方"),
-                subtitle: L10n.text("用「暂存到渡口」转发过来的文件，都停在这个方块上。")
+                title: L10n.text("本地版暂存，再拖到任何地方"),
+                subtitle: L10n.text("用「本地版暂存」转发过来的文件，都停在这个方块上。")
             )
 
             VStack(alignment: .leading, spacing: 16) {

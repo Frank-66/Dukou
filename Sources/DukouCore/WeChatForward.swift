@@ -1,19 +1,20 @@
 import Foundation
 
 public enum WeChatRangeUnit: String, Codable, CaseIterable, Sendable {
-    case hours, days, messages
+    case hours, days, messages, oldest
 
     public var title: String {
         switch self {
         case .hours: L10n.text("小时")
         case .days: L10n.text("天")
         case .messages: L10n.text("条消息")
+        case .oldest: L10n.text("导出到最早一条")
         }
     }
 
     /// Message counts have no product limit; only the storage type bounds them.
     /// Keep the limits of legacy time presets unchanged.
-    public var maximum: Int { self == .messages ? .max : (self == .days ? 30 : 720) }
+    public var maximum: Int { (self == .messages || self == .oldest) ? .max : (self == .days ? 30 : 720) }
 }
 
 public struct WeChatForwardRange: Codable, Hashable, Sendable {
@@ -25,7 +26,7 @@ public struct WeChatForwardRange: Codable, Hashable, Sendable {
         self.value = value
     }
 
-    public var isValid: Bool { value > 0 && value <= unit.maximum }
+    public var isValid: Bool { unit == .oldest || (value > 0 && value <= unit.maximum) }
 
     /// What the amount field may hold, filtered as it is typed.
     ///
@@ -51,12 +52,37 @@ public struct WeChatForwardRange: Codable, Hashable, Sendable {
     }
 
     /// Time presets remain decodable, but must not start the unverified UI path.
-    public var isAvailableForAutomation: Bool { unit == .messages && isValid }
+    public var isAvailableForAutomation: Bool { unit == .oldest || (unit == .messages && isValid) }
+
+    public func nextBatch(after position: Int) -> Int? {
+        guard position >= 0, isAvailableForAutomation else { return nil }
+        if unit == .oldest { return 100 }
+        return position < value ? min(100, value - position) : nil
+    }
+
+    /// Never silently turn "-1" or "1.5" into a different position.
+    public func position(_ input: String) -> Int? {
+        let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, text.unicodeScalars.allSatisfy({ CharacterSet.decimalDigits.contains($0) }),
+              let n = Int(Self.digits(text)), n > 0, n <= Int.max - WeChatResumeSearch.maximumArrivals,
+              nextBatch(after: n - 1) != nil else { return nil }
+        return n
+    }
+
+    /// 'exported' is the absolute cursor, not the count in this segment.
+    /// Only the unedited continuation retains the old ZIPs.
+    public func resumeRecord(chat: String, at start: Int, saved: WeChatForwardInterruption?) -> WeChatForwardInterruption? {
+        guard start > 1, position(String(start)) == start else { return nil }
+        let name = WeChatForwardPreset.normalizedChat(chat)
+        let same = saved?.chat == name ? saved : nil
+        if let same, same.exported == start - 1 { return same }
+        return WeChatForwardInterruption(chat: name, exported: start - 1, newest: same?.newest ?? [], batches: [], counts: [])
+    }
 
     /// Estimate at 100 messages per 5 seconds, rounded up to a whole second.
     /// Divide before rounding so even Int.max never overflows or loses precision.
     public var estimatedSeconds: Int? {
-        guard isAvailableForAutomation else { return nil }
+        guard unit == .messages, isAvailableForAutomation else { return nil }
         return value / 20 + (value % 20 == 0 ? 0 : 1)
     }
 
@@ -81,6 +107,7 @@ public struct WeChatForwardRange: Codable, Hashable, Sendable {
         switch unit {
         case .hours: L10n.format("最近 %d 小时", value)
         case .days: L10n.format("最近 %d 天", value)
+        case .oldest: unit.title
         case .messages: L10n.format("最近 %@ 条消息", String(value))
         }
     }
@@ -88,7 +115,7 @@ public struct WeChatForwardRange: Codable, Hashable, Sendable {
     /// WeChat's accessible timestamps contain minutes, not seconds. Rounding
     /// is explicit and shared by the collector and archive comparison.
     public func start(at end: Date) -> Date? {
-        guard unit != .messages else { return nil }
+        guard unit == .days || unit == .hours else { return nil }
         let seconds = Double(value) * (unit == .days ? 86_400 : 3600)
         return Date(timeIntervalSince1970: floor((end.timeIntervalSince1970 - seconds) / 60) * 60)
     }
@@ -166,7 +193,7 @@ public struct WeChatForwardPreset: Codable, Hashable, Identifiable, Sendable {
 
     /// A recommendation only: the user can still send the individual archives.
     public var recommendsMergingArchives: Bool {
-        destinationFolder == nil && !mergeArchives && range.isAvailableForAutomation && range.value > 500
+        destinationFolder == nil && !mergeArchives && range.isAvailableForAutomation && (range.unit == .oldest || range.value > 500)
     }
 
     public static func normalizedChat(_ value: String) -> String {

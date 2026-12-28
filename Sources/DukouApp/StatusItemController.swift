@@ -47,7 +47,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         menu.delegate = self
         statusItem.menu = menu
 
-        statusItem.button?.toolTip = "Dukou"
+        statusItem.button?.toolTip = "渡口本地版"
 
         // Counted, not just emptiness: a second share landing on a shelf that
         // already held one leaves `isEmpty` unchanged, and VoiceOver went on
@@ -72,7 +72,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         if loaded != lastLoaded {
             lastLoaded = loaded
             let image = StatusGlyph.image(loaded: loaded)
-            image.accessibilityDescription = "Dukou"
+            image.accessibilityDescription = "渡口本地版"
             button.image = image
         }
         button.setAccessibilityLabel(

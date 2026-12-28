@@ -7,7 +7,7 @@ import Foundation
 /// distributed notification with a nil object and nil userInfo, which suits a
 /// signal that deliberately carries no data.
 public enum InboxSignal {
-    public static let didChange = Notification.Name("dev.dukou.inbox.didChange")
+    public static let didChange = Notification.Name("dev.dukou.local.inbox.didChange")
 
     public static func post() {
         DistributedNotificationCenter.default().postNotificationName(

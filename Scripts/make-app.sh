@@ -9,29 +9,13 @@ set -euo pipefail
 
 CONFIG="${CONFIG:-release}"
 
-# TCC remembers a permission by code signature, so an ad-hoc signature — which
-# changes on every build — makes the user re-grant Accessibility after every
-# rebuild. A stable Developer ID or Apple Development identity is picked
-# automatically when the keychain has one; ad-hoc stays the fallback so a clone
-# without any certificate still builds.
-select_identity() {
-	local found
-	for PREFIX in "Developer ID Application:" "Apple Development:"; do
-		found="$(security find-identity -v -p codesigning 2>/dev/null \
-			| awk -v prefix="$PREFIX" 'index($0, prefix) { print $2; exit }')"
-		if [ -n "$found" ]; then
-			printf '%s' "$found"
-			return
-		fi
-	done
-	printf '%s' '-'
-}
-IDENTITY="${IDENTITY:-$(select_identity)}"
-DISTRIBUTION="${DISTRIBUTION:-0}"
-ARCHS="${ARCHS:-$(uname -m)}"
+IDENTITY="-"
+DISTRIBUTION=0
+ARCHS="$(uname -m)"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$ROOT/Scripts/share-slots.sh"
-APP="${APP_PATH:-$ROOT/dist/Dukou.app}"
+APP="$ROOT/dist/渡口本地版.app"
+cd "$ROOT"
 BUILD_ROOT="${BUILD_ROOT:-$ROOT/.build/dukou-bundle}"
 APP_INFO="$ROOT/Resources/Info.plist"
 SHARE_INFO="$ROOT/Resources/Share-Info.plist"
@@ -76,11 +60,9 @@ for ARCH in "${ARCH_LIST[@]}"; do
 		arm64|x86_64) ;;
 		*) echo "unsupported architecture: $ARCH" >&2; exit 1 ;;
 	esac
-	SCRATCH="$BUILD_ROOT/$ARCH"
-	swift build -c "$CONFIG" --triple "$ARCH-apple-macosx" --scratch-path "$SCRATCH" --product Dukou "${LINK_SDK_FLAGS[@]}"
-	swift build -c "$CONFIG" --triple "$ARCH-apple-macosx" --scratch-path "$SCRATCH" --product DukouShare "${LINK_SDK_FLAGS[@]}"
-	swift build -c "$CONFIG" --triple "$ARCH-apple-macosx" --scratch-path "$SCRATCH" --product DukouShareTargetsHost "${LINK_SDK_FLAGS[@]}"
-	BIN_DIR="$(swift build -c "$CONFIG" --triple "$ARCH-apple-macosx" --scratch-path "$SCRATCH" --show-bin-path)"
+    mkdir -p "$BUILD_ROOT"
+    swift build -c "$CONFIG" -j 6 "${LINK_SDK_FLAGS[@]}"
+    BIN_DIR="$(swift build -c "$CONFIG" --show-bin-path)"
 	for PRODUCT in Dukou DukouShare DukouShareTargetsHost; do
 		if [ ! -x "$BIN_DIR/$PRODUCT" ]; then
 			echo "missing $PRODUCT executable for $ARCH: $BIN_DIR/$PRODUCT" >&2
@@ -120,7 +102,9 @@ if ! nm -u "${SHARE_BINARIES[0]}" | grep -Fq '_NSExtensionMain'; then
 	exit 1
 fi
 
-rm -rf "$APP"
+if [[ -e "$APP" ]]; then
+    mv "$APP" "$BUILD_ROOT/previous-$(date +%s).app.bak"
+fi
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Frameworks" "$APP/Contents/Resources" "$APP/Contents/PlugIns" "$APP/Contents/Helpers"
 
 lipo -create "${APP_BINARIES[@]}" -output "$APP/Contents/MacOS/Dukou"
@@ -151,6 +135,7 @@ printf 'APPL????' > "$APP/Contents/PkgInfo"
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NUMBER" "$APP/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :DKAppGroupIdentifier $APP_GROUP" "$APP/Contents/Info.plist"
 
+INBOX="$HOME/Library/Application Support/DukouLocal/Inbox"
 APP_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_INFO")"
 APPEX_PATHS=()
 
@@ -173,8 +158,9 @@ for SLOT_ROW in "${SHARE_SLOTS[@]}"; do
 	/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NUMBER" "$PLIST"
 	/usr/libexec/PlistBuddy -c "Set :DKAppGroupIdentifier $APP_GROUP" "$PLIST"
 
-	SLOT_LOCALIZATIONS="$ROOT/Resources/ShareLocalizations/$SLOT"
-	if [ ! -d "$SLOT_LOCALIZATIONS" ]; then
+    /usr/libexec/PlistBuddy -c "Add :DKInboxPath string $INBOX" "$PLIST"
+    SLOT_LOCALIZATIONS="$ROOT/Resources/ShareLocalizations/$SLOT"
+    if [ ! -d "$SLOT_LOCALIZATIONS" ]; then
 		echo "missing localizations for share slot $SLOT: $SLOT_LOCALIZATIONS" >&2
 		exit 1
 	fi
@@ -198,18 +184,10 @@ PLIST="$TEMPLATE_APPEX/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :DKAppGroupIdentifier $APP_GROUP" "$PLIST"
 APPEX_PATHS+=("$TEMPLATE_APPEX")
 
-# Entitlements are copied and rewritten rather than edited in place: a build
-# with APP_GROUP set must not leave the repository's files modified.
 BUILT_ENTITLEMENTS="$BUILD_ROOT/entitlements"
 mkdir -p "$BUILT_ENTITLEMENTS"
-for PAIR in "Dukou:$APP_ENTITLEMENTS" "DukouShare:$SHARE_ENTITLEMENTS"; do
-	NAME="${PAIR%%:*}"
-	SOURCE="${PAIR#*:}"
-	cp "$SOURCE" "$BUILT_ENTITLEMENTS/$NAME.entitlements"
-	/usr/libexec/PlistBuddy -c \
-		"Set :com.apple.security.application-groups:0 $APP_GROUP" \
-		"$BUILT_ENTITLEMENTS/$NAME.entitlements"
-done
+cp "$APP_ENTITLEMENTS" "$BUILT_ENTITLEMENTS/Dukou.entitlements"
+cp "$SHARE_ENTITLEMENTS" "$BUILT_ENTITLEMENTS/DukouShare.entitlements"
 
 # Bundle.main must own localisations. SwiftPM's Bundle.module points back into
 # the build directory and does not survive a standalone .app distribution. The
@@ -287,31 +265,14 @@ codesign "${SIGN_FLAGS[@]}" --entitlements "$BUILT_ENTITLEMENTS/Dukou.entitlemen
 
 codesign --verify --deep --strict --verbose=2 "$APP"
 
-# The single most common way this bundle breaks is the two halves drifting onto
-# different app groups, which produces an app that receives nothing and no error
-# anywhere. Read it back out of the signatures, not out of the source files.
-# PlistBuddy rather than `plutil -extract`: its key paths are colon-separated,
-# so an entitlement key full of dots does not have to be escaped.
-signed_app_group() {
-	local dump
-	dump="$(mktemp "$BUILD_ROOT/entitlements.XXXXXX.plist")"
-	codesign -d --entitlements - --xml "$1" 2>/dev/null > "$dump"
-	/usr/libexec/PlistBuddy -c 'Print :com.apple.security.application-groups:0' "$dump"
-	rm -f "$dump"
-}
-APP_GROUP_SIGNED="$(signed_app_group "$APP")"
-if [ "$APP_GROUP_SIGNED" != "$APP_GROUP" ]; then
-	echo "signed app group for the app is $APP_GROUP_SIGNED, expected $APP_GROUP" >&2
-	exit 1
-fi
-for SLOT_APPEX in "${APPEX_PATHS[@]}"; do
-	SHARE_GROUP_SIGNED="$(signed_app_group "$SLOT_APPEX")"
-	if [ "$SHARE_GROUP_SIGNED" != "$APP_GROUP" ]; then
-		echo "signed app group for $(basename "$SLOT_APPEX") is $SHARE_GROUP_SIGNED, expected $APP_GROUP" >&2
-		exit 1
-	fi
+for SLOT_APPEX in "$APP"/Contents/PlugIns/*.appex; do
+    [ "$(/usr/libexec/PlistBuddy -c 'Print :DKInboxPath' "$SLOT_APPEX/Contents/Info.plist")" = "$INBOX" ]
+    dump="$(mktemp "$BUILD_ROOT/entitlements.XXXXXX")"
+    codesign -d --entitlements - --xml "$SLOT_APPEX" 2>/dev/null > "$dump"
+    [ "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.app-sandbox' "$dump")" = "true" ]
+    [ "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.temporary-exception.files.home-relative-path.read-write:0' "$dump")" = "/Library/Application Support/DukouLocal/Inbox/" ]
+    rm -f "$dump"
 done
-
 echo "built $APP"
 echo "version $VERSION ($BUILD_NUMBER)"
 echo "app group $APP_GROUP"
