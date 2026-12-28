@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 /// The shared inbox on disk.
@@ -28,9 +29,23 @@ public struct Inbox: Sendable, Hashable {
         appGroupIdentifier: String = AppGroup.identifier,
         fileManager: FileManager = .default
     ) throws -> Inbox {
-        // This local build has its own per-user inbox, shared with the sandboxed extension.
+        // Inside an app extension Foundation's home can point into
+        // its sandbox. Both processes must resolve the real account home.
+        // Never embed the build user's absolute path in a shared binary.
         if appGroupIdentifier == "local.dukou.history.shared" {
-            return Inbox(root: fileManager.homeDirectoryForCurrentUser
+            let uid = getuid()
+            var entry = passwd()
+            var result: UnsafeMutablePointer<passwd>?
+            var buffer = [CChar](repeating: 0, count: 16384)
+            let home: String? = buffer.withUnsafeMutableBufferPointer { bytes in
+                guard getpwuid_r(uid, &entry, bytes.baseAddress!, bytes.count, &result) == 0,
+                      result != nil, entry.pw_uid == uid, let dir = entry.pw_dir else { return nil }
+                return String(validatingCString: dir)
+            }
+            guard let home, home.hasPrefix("/"), home != "/" else {
+                throw InboxError.containerUnavailable(identifier: appGroupIdentifier)
+            }
+            return Inbox(root: URL(fileURLWithPath: home, isDirectory: true)
                 .appendingPathComponent("Library/Application Support/DukouLocal/Inbox", isDirectory: true))
         }
         guard let container = fileManager.containerURL(

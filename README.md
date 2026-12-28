@@ -6,6 +6,14 @@
 
 本分支为 macOS 微信的「快捷微信转发」增加两个选项，适用于需要分段保存聊天记录的场景。
 
+## 下载安装
+
+[下载通用版 DMG](https://github.com/Frank-66/Dukou/releases/download/v0.1.21-local.1/Dukou-Local-0.1.21-local.1-universal.dmg) · [发布说明与 SHA-256 校验文件](https://github.com/Frank-66/Dukou/releases/tag/v0.1.21-local.1)
+
+适用于 macOS 14 及以上，包含 Apple 芯片和 Intel 两种架构。打开 DMG，把「渡口本地版」拖至 Applications，推出磁盘映像后从「应用程序」启动。应用常驻菜单栏。
+
+此版本采用临时签名，未经 Apple 公证。首次打开时 macOS 可能会阻止启动。请先确认来源并核对校验值，再参考 [Apple 的安全打开说明](https://support.apple.com/zh-cn/102445)。如果校验不符，或系统提示软件已损坏、含恶意软件，请停止安装。
+
 ## 从指定消息开始
 
 在底部「从第几条开始」输入框中修改数字。新任务从最新消息往前数，最新一条记作第 1 条。任务中断后，如果有可用的断点，输入框会自动填入下一条的位置。
@@ -34,7 +42,16 @@ bash Scripts/make-app.sh
 bash Scripts/verify-local.sh
 ```
 
-生成的应用在 `dist/渡口本地版.app`。构建脚本使用当前 Mac 的架构和本地临时签名，并把当前用户的收件目录写入分享扩展。请在使用它的 Mac 和用户账户下构建。此分支没有提供经过 Apple 公证的安装包，也不会从上游自动更新。
+默认生成当前 Mac 架构的 `dist/渡口本地版.app`。主程序和内置分享扩展在运行时查找当前用户的收件目录。此分支不会从上游自动更新。
+
+如需制作通用版 DMG，使用同时支持两种架构的工具链，执行以下命令。Python 依赖只用于设置磁盘映像的窗口布局。
+
+```bash
+ARCHS="arm64 x86_64" APP_PATH="$PWD/dist/release/渡口本地版.app" bash Scripts/make-app.sh
+python3 -m venv .build/dmg-tools
+.build/dmg-tools/bin/python -m pip install ds_store==1.3.1 mac_alias==2.2.2
+PATH="$PWD/.build/dmg-tools/bin:$PATH" bash Scripts/make-local-dmg.sh
+```
 
 本地版有单独的应用标识、设置和分享入口。首次使用时，按系统提示为本地版授予辅助功能权限，并在「入口」中启用「本地版暂存」。选择「送到 → 文件夹」和「Markdown 文件夹」即可将笔记和附件保存在指定目录。
 

@@ -1,20 +1,16 @@
 #!/usr/bin/env bash
-# Assemble and sign Dukou.app, with five share extensions nested inside it.
-#
-# Local development stays fast by building the host architecture and signing
-# ad-hoc. A distribution build passes both architectures, a Developer ID hash,
-# and DISTRIBUTION=1; the extension is then signed before the app, because a
-# signature over a bundle has to cover code that is already final.
+# Build Dukou Local. Set ARCHS="arm64 x86_64" for a universal DMG.
+# The app and both share extensions use ad hoc signatures.
 set -euo pipefail
 
 CONFIG="${CONFIG:-release}"
 
 IDENTITY="-"
 DISTRIBUTION=0
-ARCHS="$(uname -m)"
+ARCHS="${ARCHS:-$(uname -m)}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$ROOT/Scripts/share-slots.sh"
-APP="$ROOT/dist/渡口本地版.app"
+APP="${APP_PATH:-$ROOT/dist/渡口本地版.app}"
 cd "$ROOT"
 BUILD_ROOT="${BUILD_ROOT:-$ROOT/.build/dukou-bundle}"
 APP_INFO="$ROOT/Resources/Info.plist"
@@ -61,8 +57,12 @@ for ARCH in "${ARCH_LIST[@]}"; do
 		*) echo "unsupported architecture: $ARCH" >&2; exit 1 ;;
 	esac
     mkdir -p "$BUILD_ROOT"
-    swift build -c "$CONFIG" -j 6 "${LINK_SDK_FLAGS[@]}"
-    BIN_DIR="$(swift build -c "$CONFIG" --show-bin-path)"
+    BUILD_ARGS=(-c "$CONFIG")
+    if [[ "$ARCH" != "$(uname -m)" ]]; then
+        BUILD_ARGS+=(--triple "$ARCH-apple-macosx" --scratch-path "$BUILD_ROOT/$ARCH")
+    fi
+    swift build "${BUILD_ARGS[@]}" -j 6 "${LINK_SDK_FLAGS[@]}"
+    BIN_DIR="$(swift build "${BUILD_ARGS[@]}" --show-bin-path)"
 	for PRODUCT in Dukou DukouShare DukouShareTargetsHost; do
 		if [ ! -x "$BIN_DIR/$PRODUCT" ]; then
 			echo "missing $PRODUCT executable for $ARCH: $BIN_DIR/$PRODUCT" >&2
@@ -135,7 +135,6 @@ printf 'APPL????' > "$APP/Contents/PkgInfo"
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NUMBER" "$APP/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :DKAppGroupIdentifier $APP_GROUP" "$APP/Contents/Info.plist"
 
-INBOX="$HOME/Library/Application Support/DukouLocal/Inbox"
 APP_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_INFO")"
 APPEX_PATHS=()
 
@@ -158,7 +157,6 @@ for SLOT_ROW in "${SHARE_SLOTS[@]}"; do
 	/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NUMBER" "$PLIST"
 	/usr/libexec/PlistBuddy -c "Set :DKAppGroupIdentifier $APP_GROUP" "$PLIST"
 
-    /usr/libexec/PlistBuddy -c "Add :DKInboxPath string $INBOX" "$PLIST"
     SLOT_LOCALIZATIONS="$ROOT/Resources/ShareLocalizations/$SLOT"
     if [ ! -d "$SLOT_LOCALIZATIONS" ]; then
 		echo "missing localizations for share slot $SLOT: $SLOT_LOCALIZATIONS" >&2
@@ -233,7 +231,9 @@ if [ "$CONFIG" = "release" ]; then
 		RELEASE_BINARIES+=("$APP/Contents/PlugIns/$APPEX_NAME.appex/Contents/MacOS/$APPEX_NAME")
 	done
 	for BINARY in "${RELEASE_BINARIES[@]}"; do
-		if strings "$BINARY" | grep -Fq "$ROOT"; then
+        # Remove linker debug maps containing absolute object paths before signing.
+        strip -S "$BINARY"
+		if LC_ALL=C grep -aFq "$HOME/" "$BINARY" || LC_ALL=C grep -aFq "$ROOT" "$BINARY"; then
 			echo "release binary contains the absolute repository path: $BINARY" >&2
 			exit 1
 		fi
@@ -266,7 +266,10 @@ codesign "${SIGN_FLAGS[@]}" --entitlements "$BUILT_ENTITLEMENTS/Dukou.entitlemen
 codesign --verify --deep --strict --verbose=2 "$APP"
 
 for SLOT_APPEX in "$APP"/Contents/PlugIns/*.appex; do
-    [ "$(/usr/libexec/PlistBuddy -c 'Print :DKInboxPath' "$SLOT_APPEX/Contents/Info.plist")" = "$INBOX" ]
+    if /usr/libexec/PlistBuddy -c 'Print :DKInboxPath' "$SLOT_APPEX/Contents/Info.plist" &>/dev/null; then
+        echo "Unexpected machine-specific inbox in $SLOT_APPEX" >&2
+        exit 1
+    fi
     dump="$(mktemp "$BUILD_ROOT/entitlements.XXXXXX")"
     codesign -d --entitlements - --xml "$SLOT_APPEX" 2>/dev/null > "$dump"
     [ "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.app-sandbox' "$dump")" = "true" ]

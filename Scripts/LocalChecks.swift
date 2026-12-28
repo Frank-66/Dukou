@@ -135,3 +135,13 @@ func testSegment() throws {
     print("OK: cursor 601 edited to 651, interrupted, resumed at 751, merged 4 ZIPs. Reopened Markdown: exactly 350 unique positions 1000...651.")
 }
 try testSegment()
+
+// A portable release must not depend on an absolute path from the build Mac.
+let expectedInbox = FileManager.default.homeDirectoryForCurrentUser
+    .appendingPathComponent("Library/Application Support/DukouLocal/Inbox", isDirectory: true)
+let appInbox = try Inbox.resolve()
+let extensionInbox = try Inbox.resolve(info: ["DKShareAction": "shelf"])
+precondition(appInbox == extensionInbox && extensionInbox.root.path == expectedInbox.path)
+let generated = try Inbox.resolve(info: ["DKInboxPath": "/tmp/DukouLocalTest/Relay"])
+precondition(generated.root.path == "/tmp/DukouLocalTest/Relay")
+print("OK: built-in extensions share the runtime account's inbox, direct shares retain their own relay")

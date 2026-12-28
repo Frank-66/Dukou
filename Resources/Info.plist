@@ -32,7 +32,7 @@
 		</dict>
 	</array>
 	<key>CFBundleVersion</key>
-	<string>24</string>
+	<string>25</string>
 	<key>DKAppGroupIdentifier</key>
 	<string>local.dukou.history.shared</string>
 	<key>LSMinimumSystemVersion</key>
